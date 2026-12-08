@@ -64,6 +64,24 @@ generator.generate_ffi_module_file(
 
 Template filtering requires **jax-ffi-gen 0.6.1 or newer** when installing from PyPI (the 0.6.0 archives omitted the required templates). The filter receives each combination of template parameter values as keyword arguments and must return a Python `bool`. Only retained combinations are instantiated and included in the generated dispatch; at least one combination must remain. This can reduce CUDA compilation time and binary size when only part of the template matrix is needed.
 
+To select specializations at **C++ compile time**, set an optional `template_guard`:
+
+```python
+kernels["MyKernelA"].template_guard = lambda *, p, **_: f"ORDER_ENABLED({p})"
+```
+
+The callback receives the original template values by keyword, after
+`template_filter`, and must return a nonempty, single-line preprocessor expression.
+The generator wraps each dispatch entry and its supported-combination diagnostic
+in `#if ORDER_ENABLED(...)`. Define the macro in an included header or through
+compiler flags. Changing its definition selects compiled specializations without
+regenerating the source; disabled specializations are not instantiated. For
+example, `#define ORDER_ENABLED(p) ((p) == 5)` compiles only order 5. Selecting a
+disabled combination returns the usual unsupported-combination FFI error. All
+combinations may be disabled. Without `template_guard`, generation is unchanged.
+This feature requires a version containing the `template_guard` addition (it is
+not available in 0.7.0).
+
 CPU host functions are supported by setting `function.platform = "cpu"` after
 parsing. They have no CUDA stream parameter; generation omits stream binding,
 CUDA launch/error handling, and otherwise uses the same template dispatch and

@@ -17,15 +17,22 @@
     static const std::map<TTuple, TFunc> instance_map = {
     {%- set template_values = f.template_values_str() %}
     {%- set dispatch_values = f.dispatch_values_str() %}
+    {%- set guards = f.template_guards() %}
     {%- for i in range(template_values|length) %}
         {%- set tval = template_values[i] %}
         {%- set dval = dispatch_values[i] %}
+        {%- if guards[i] %}
+#if {{ guards[i] }}
+        {%- endif %}
         {%- if f.is_kernel %}
         {{ "{{" ~ dval ~ "}" }},
             reinterpret_cast<TFunc>(&{{ f.name }}<{{ tval }}>)}{{ "," if not loop.last else "" }}
         {%- else %}
         {{ "{{" ~ dval ~ "}" }},
             &{{ f.name }}DispatchWrapper<{{ tval }}>}{{ "," if not loop.last else "" }}
+        {%- endif %}
+        {%- if guards[i] %}
+#endif
         {%- endif %}
     {%- endfor %}
     };
@@ -42,9 +49,17 @@
             "\nUnsupported template parameter combination for (
                 {%- for k in f.template_par.keys() -%}{{k}}{{ ", " if not loop.last else "" }}{%- endfor -%})"
             " in {{f.name}}FFIHost -- Only supporting:\n"
+            {%- if f.template_guard is not none %}
+            {%- for i in range(template_values|length) %}
+#if {{ guards[i] }}
+            "({{ template_values[i] }})\n"
+#endif
+            {%- endfor %}
+            {%- else %}
             {% for tval in template_values -%}
             "({{ tval }}){{ ", " if not loop.last else "" }}"{{ "\n            " if not loop.last else "" }}
             {%- endfor %}
+            {%- endif %}
         );
     }
     {%- if f.is_kernel %}
