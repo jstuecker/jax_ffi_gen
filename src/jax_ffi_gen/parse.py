@@ -88,6 +88,30 @@ class FunctionInfo():
     traits: tuple[str, ...] = field(default=("kCmdBufferCompatible",), kw_only=True)
     template_filter : Callable[..., bool] | None = None
 
+    # Compiler-time selection; unlike template_filter, keeps all generated variants.
+    template_guard: Callable[..., str] | None = field(default=None, kw_only=True)
+
+    def template_guards(self):
+        """Return preprocessor expressions for the retained template combinations."""
+        values = self.template_values_flat()
+        if self.template_guard is None:
+            return [None] * len(values)
+        guards = []
+        for combination in values:
+            arguments = dict(zip(self.template_par, combination))
+            guard = self.template_guard(**arguments)
+            if not isinstance(guard, str):
+                raise TypeError(
+                    f"Template guard for {self.name} must return str, "
+                    f"got {type(guard).__name__} for {arguments}."
+                )
+            if not guard.strip() or "\n" in guard or "\r" in guard:
+                raise ValueError(
+                    f"Template guard for {self.name} must be a nonempty single-line expression."
+                )
+            guards.append(guard)
+        return guards
+
     def template_values_flat(self):
         values = list(product(*[p.instances for p in self.template_par.values()]))
         if self.template_filter is None:
